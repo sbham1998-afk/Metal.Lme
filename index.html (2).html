@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LME Metals Auto-Updater</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f4f9;color:#1a1a2e;min-height:100vh}
+.topbar{background:#1a3a5c;color:#fff;padding:16px 32px;display:flex;align-items:center;gap:14px}
+.topbar-icon{font-size:28px}
+.topbar-title{font-size:20px;font-weight:700}
+.topbar-sub{font-size:12px;opacity:0.72;margin-top:2px}
+.container{max-width:820px;margin:28px auto;padding:0 20px 60px}
+.card{background:#fff;border-radius:12px;border:1px solid #e0e4ec;padding:24px 28px;margin-bottom:18px}
+.card-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.badge{background:#1a3a5c;color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0}
+.card-title{font-size:15px;font-weight:600;color:#1a3a5c}
+.info-bar{background:#e8f0fb;border:1px solid #b5d4f4;border-radius:8px;padding:10px 14px;font-size:12.5px;color:#185FA5;margin-bottom:16px;display:flex;gap:8px;align-items:flex-start}
+.drop-zone{border:2px dashed #b0bec5;border-radius:10px;padding:28px 16px;text-align:center;cursor:pointer;transition:all 0.2s;background:#f8fafc;position:relative}
+.drop-zone:hover,.drop-zone.over{border-color:#1a3a5c;background:#e8f0fb}
+.drop-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dz-icon{font-size:36px;margin-bottom:8px}
+.dz-text{font-size:13px;color:#555}
+.dz-text strong{color:#1a3a5c}
+.dz-hint{font-size:11px;color:#999;margin-top:4px}
+.chosen{display:none;margin-top:10px;padding:9px 14px;background:#e8f5e9;border:1px solid #a5d6a7;border-radius:8px;font-size:13px;color:#2e7d32;align-items:center;gap:8px}
+.chosen.show{display:flex}
+.metals-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:4px}
+.metal-card{background:#f8fafc;border:1px solid #e0e4ec;border-radius:8px;padding:12px;text-align:center}
+.metal-name{font-size:13px;font-weight:600;color:#1a3a5c;margin-bottom:4px}
+.metal-id{font-size:11px;color:#777;font-family:monospace}
+.metal-last{font-size:11px;color:#555;margin-top:4px}
+.btn-run{width:100%;padding:14px;background:#1a3a5c;color:#fff;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;transition:background 0.2s}
+.btn-run:hover:not(:disabled){background:#122840}
+.btn-run:disabled{background:#b0bec5;cursor:not-allowed}
+#log{background:#0d1117;color:#c9d1d9;border-radius:10px;padding:14px 18px;font-family:'Courier New',monospace;font-size:12px;line-height:1.8;max-height:300px;overflow-y:auto;display:none;margin-top:16px}
+#log.show{display:block}
+.ok{color:#56d364}.warn{color:#e3b341}.err{color:#f85149}.head{color:#79c0ff;font-weight:bold}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px;display:none}
+.stats.show{display:grid}
+.stat{background:#f0f4f9;border-radius:8px;padding:14px;text-align:center;border:1px solid #e0e4ec}
+.stat-n{font-size:26px;font-weight:700;color:#1a3a5c}
+.stat-l{font-size:11px;color:#777;margin-top:4px}
+.btn-dl{display:none;width:100%;margin-top:14px;padding:13px;background:#1a3a5c;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;align-items:center;justify-content:center;gap:10px;transition:background 0.2s}
+.btn-dl:hover{background:#122840}
+.btn-dl.show{display:flex}
+.spinner{width:16px;height:16px;border:2.5px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.65s linear infinite;display:inline-block;vertical-align:-3px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-icon">🔩</div>
+  <div>
+    <div class="topbar-title">LME Metals Auto-Updater</div>
+    <div class="topbar-sub">Fetches daily LME cash prices from Westmetall.com → appends to your Excel automatically</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="info-bar">
+    ℹ️ <span>Data source: <strong>westmetall.com</strong> — free, no login required, official LME cash settlement prices updated daily. The tool auto-detects the last date in each sheet and only appends newer rows.</span>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge">1</span><span class="card-title">Metals covered (5 sheets)</span></div>
+    <div class="metals-grid">
+      <div class="metal-card"><div class="metal-name">Copper</div><div class="metal-id">ID: 68 | Loc: 15</div><div class="metal-last">LME_Cu_cash</div></div>
+      <div class="metal-card"><div class="metal-name">Zinc</div><div class="metal-id">ID: 71 | Loc: 15</div><div class="metal-last">LME_Zn_cash</div></div>
+      <div class="metal-card"><div class="metal-name">Nickel</div><div class="metal-id">ID: 61 | Loc: 15</div><div class="metal-last">LME_Ni_cash</div></div>
+      <div class="metal-card"><div class="metal-name">Tin</div><div class="metal-id">ID: 66 | Loc: 15</div><div class="metal-last">LME_Sn_cash</div></div>
+      <div class="metal-card"><div class="metal-name">Lead</div><div class="metal-id">ID: 65 | Loc: 15</div><div class="metal-last">LME_Pb_cash</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge">2</span><span class="card-title">Upload your Metals Europe Excel file</span></div>
+    <div class="drop-zone" id="zone-xl">
+      <input type="file" accept=".xlsx,.xls" id="inp-xl">
+      <div class="dz-icon">📂</div>
+      <div class="dz-text"><strong>Drag & drop</strong> your Excel file here, or click to browse</div>
+      <div class="dz-hint">e.g. Metals_Europe.xlsx — must contain sheets: Copper, Zinc, Nickel, Tin, Lead</div>
+    </div>
+    <div class="chosen" id="ch-xl">✅ <span id="xl-nm"></span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="badge">3</span><span class="card-title">Fetch latest prices & update</span></div>
+    <p style="font-size:13px;color:#555;margin-bottom:16px">The tool will fetch today's and all missing daily LME cash prices from Westmetall.com, then append only new rows to each sheet in your Excel file.</p>
+    <button class="btn-run" id="btn-run" disabled onclick="runUpdate()">▶ Fetch & Update</button>
+    <div id="log"></div>
+    <div class="stats" id="stats">
+      <div class="stat"><div class="stat-n" id="sn1">0</div><div class="stat-l">Metals updated</div></div>
+      <div class="stat"><div class="stat-n" id="sn2">0</div><div class="stat-l">Rows added</div></div>
+      <div class="stat"><div class="stat-n" id="sn3">—</div><div class="stat-l">Latest date</div></div>
+    </div>
+    <button class="btn-dl" id="btn-dl" onclick="doDownload()">⬇ Download Updated File</button>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+// Metal config: sheet name -> {productId, locationId, unitId, westmetallField}
+const METALS = {
+  'Copper': { productId:68, locationId:15, unitId:1, field:'LME_Cu_cash' },
+  'Zinc':   { productId:71, locationId:15, unitId:1, field:'LME_Zn_cash' },
+  'Nickel': { productId:61, locationId:15, unitId:1, field:'LME_Ni_cash' },
+  'Tin':    { productId:66, locationId:15, unitId:1, field:'LME_Sn_cash' },
+  'Lead':   { productId:65, locationId:15, unitId:1, field:'LME_Pb_cash' },
+};
+
+// CORS proxy to fetch Westmetall (needed from browser)
+const PROXY = 'https://api.allorigins.win/raw?url=';
+
+let xlFile = null, outBytes = null;
+
+// File upload setup
+const zone = document.getElementById('zone-xl');
+const inp  = document.getElementById('inp-xl');
+inp.addEventListener('change', e => { if(e.target.files[0]) handleFile(e.target.files[0]); });
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('over'); if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+function handleFile(f) {
+  xlFile = f;
+  document.getElementById('xl-nm').textContent = f.name;
+  document.getElementById('ch-xl').classList.add('show');
+  document.getElementById('btn-run').disabled = false;
+}
+
+function addLog(msg, cls='') {
+  const box = document.getElementById('log');
+  box.classList.add('show');
+  const d = document.createElement('div');
+  if(cls) d.className = cls;
+  d.textContent = msg;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+
+function fmtDate(d) {
+  if(!d) return '—';
+  const dt = d instanceof Date ? d : new Date(d);
+  return String(dt.getDate()).padStart(2,'0') + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + dt.getFullYear();
+}
+
+function parseWestmetallDate(str) {
+  // Format: "05. June 2026"
+  const months = {January:0,February:1,March:2,April:3,May:4,June:5,July:6,August:7,September:8,October:9,November:10,December:11};
+  const parts = str.replace('.','').trim().split(' ');
+  const day = parseInt(parts[0]);
+  const mon = months[parts[1]];
+  const yr  = parseInt(parts[2]);
+  if(isNaN(day)||mon===undefined||isNaN(yr)) return null;
+  return new Date(yr, mon, day);
+}
+
+async function fetchMetalData(field, year) {
+  const url = `https://www.westmetall.com/en/markdaten.php?action=table&field=${field}&year=${year}`;
+  const resp = await fetch(PROXY + encodeURIComponent(url));
+  const html = await resp.text();
+  // Parse table rows
+  const rows = [];
+  const regex = /\|\s*([\d]+\.\s+\w+\s+\d{4})\s*\|\s*([\d,\.]+)\s*\|/g;
+  let m;
+  while((m = regex.exec(html)) !== null) {
+    const dt = parseWestmetallDate(m[1].trim());
+    const price = parseFloat(m[2].replace(/,/g,''));
+    if(dt && !isNaN(price)) rows.push({date: dt, price});
+  }
+  return rows;
+}
+
+function readBuf(file) {
+  return new Promise((res,rej) => {
+    const r = new FileReader();
+    r.onload = e => res(new Uint8Array(e.target.result));
+    r.onerror = rej;
+    r.readAsArrayBuffer(file);
+  });
+}
+
+async function runUpdate() {
+  const btn = document.getElementById('btn-run');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Fetching prices...';
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('log').classList.remove('show');
+  document.getElementById('stats').classList.remove('show');
+  document.getElementById('btn-dl').classList.remove('show');
+  outBytes = null;
+  await new Promise(r => setTimeout(r, 40));
+
+  try {
+    addLog('════════════════════════════════════════', 'head');
+    addLog('  LME Metals Auto-Updater', 'head');
+    addLog('  Source: westmetall.com', 'head');
+    addLog('════════════════════════════════════════', 'head');
+
+    const buf = await readBuf(xlFile);
+    const wb  = XLSX.read(buf, {type:'array', cellDates:true});
+
+    const currentYear = new Date().getFullYear();
+    const prevYear    = currentYear - 1;
+
+    let metalsUpdated = 0, totalAdded = 0, latestDt = null;
+
+    addLog('');
+    addLog('Processing metals...','head');
+    addLog(`  ${'Metal'.padEnd(10)} ${'Last in file'.padEnd(18)} ${'Fetched'.padEnd(8)} Added`);
+    addLog(`  ${'─'.repeat(52)}`);
+
+    for(const [sheetName, cfg] of Object.entries(METALS)) {
+      if(!wb.SheetNames.includes(sheetName)) {
+        addLog(`  ${sheetName.padEnd(10)} sheet not found in file`, 'warn');
+        continue;
+      }
+
+      const ws   = wb.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:null});
+
+      // Find last row with price
+      let lastIdx = -1;
+      for(let i = rows.length-1; i >= 0; i--) {
+        if(rows[i][2] != null) { lastIdx = i; break; }
+      }
+      if(lastIdx < 0) { addLog(`  ${sheetName.padEnd(10)} no data found`, 'warn'); continue; }
+
+      const lastDt = rows[lastIdx][3] instanceof Date ? rows[lastIdx][3] : new Date(rows[lastIdx][3]);
+
+      // Fetch current year data + previous year if needed
+      addLog(`  Fetching ${sheetName} from Westmetall...`);
+      let allData = [];
+      try {
+        const d1 = await fetchMetalData(cfg.field, currentYear);
+        allData = allData.concat(d1);
+        // If last date is in previous year, fetch that too
+        if(lastDt.getFullYear() < currentYear) {
+          const d2 = await fetchMetalData(cfg.field, prevYear);
+          allData = allData.concat(d2);
+        }
+      } catch(e) {
+        addLog(`  ${sheetName}: fetch error - ${e.message}`, 'err');
+        continue;
+      }
+
+      // Filter rows strictly after last date
+      const toAdd = allData
+        .filter(r => r.date.getTime() > lastDt.getTime())
+        .sort((a,b) => a.date - b.date);
+
+      if(toAdd.length === 0) {
+        addLog(`  ${sheetName.padEnd(10)} ${fmtDate(lastDt).padEnd(18)} ${allData.length.toString().padEnd(8)} already up to date`);
+        continue;
+      }
+
+      // Append new rows (clean out trailing blanks first)
+      const clean = rows.filter(r => r[2] != null);
+      for(const {date, price} of toAdd) {
+        clean.push([cfg.productId, cfg.locationId, price, date, cfg.unitId]);
+        if(!latestDt || date > latestDt) latestDt = date;
+      }
+
+      // Write back
+      const newWs = XLSX.utils.aoa_to_sheet(clean);
+      // Apply date format DD-MM-YYYY
+      const rng = XLSX.utils.decode_range(newWs['!ref']);
+      for(let r = 1; r <= rng.e.r; r++) {
+        const c = newWs[XLSX.utils.encode_cell({r, c:3})];
+        if(c && c.t === 'd') c.z = 'DD-MM-YYYY';
+      }
+      wb.Sheets[sheetName] = newWs;
+
+      addLog(`  ${sheetName.padEnd(10)} ${fmtDate(lastDt).padEnd(18)} ${allData.length.toString().padEnd(8)} +${toAdd.length}`, 'ok');
+      metalsUpdated++;
+      totalAdded += toAdd.length;
+    }
+
+    outBytes = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+
+    addLog('');
+    addLog('════════════════════════════════════════', 'head');
+    addLog(`  Done! ${metalsUpdated} metals updated | ${totalAdded} rows added`, 'head');
+    addLog('════════════════════════════════════════', 'head');
+
+    document.getElementById('sn1').textContent = metalsUpdated;
+    document.getElementById('sn2').textContent = totalAdded.toLocaleString();
+    document.getElementById('sn3').textContent = fmtDate(latestDt);
+    document.getElementById('stats').classList.add('show');
+    document.getElementById('btn-dl').classList.add('show');
+
+  } catch(e) {
+    addLog('\nERROR: ' + e.message, 'err');
+    console.error(e);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '↺ Run Again';
+}
+
+function doDownload() {
+  if(!outBytes) return;
+  const now = new Date();
+  const fname = 'Metals_Europe_Updated_' + String(now.getDate()).padStart(2,'0') + String(now.getMonth()+1).padStart(2,'0') + now.getFullYear() + '.xlsx';
+  const blob = new Blob([outBytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a'); a.href = url; a.download = fname; a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
